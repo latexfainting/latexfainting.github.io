@@ -1,64 +1,66 @@
-<!doctype html>
-<html lang="ru">
-<body>
+import { initializeApp } from "firebase/app";
+import { getAuth, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { getDatabase, ref, set, onValue } from "firebase/database";
 
-    <!-- Форма для ввода данных -->
-    <form id="userForm">
-        <input type="text" id="username" placeholder="Логин" required>
-        <br><br>
-        <input type="password" id="password" placeholder="Пароль" required>
-        <br><br>
-        <button type="submit">Добавить запись</button>
-    </form>
+// РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ РІР°С€РµРіРѕ РїСЂРѕРµРєС‚Р°
+const firebaseConfig = {
+  apiKey: "AIzaSyAtMe-jv5IhE7P9BkxU6V9SNaeVxjJQ55Y",
+  authDomain: "proect-d17c2.firebaseapp.com",
+  databaseURL: "https://proect-d17c2-default-rtdb.firebaseio.com",
+  projectId: "proect-d17c2",
+  storageBucket: "proect-d17c2.firebasestorage.app",
+  messagingSenderId: "426782849994",
+  appId: "1:426782849994:web:191a45439392fdb7782d33",
+  measurementId: "G-PQQFF2P4PX"
+};
 
-    <h2>Список из таблицы:</h2>
-    <ul id="dataList"></ul>
+// РРЅРёС†РёР°Р»РёР·Р°С†РёСЏ СЃРµСЂРІРёСЃРѕРІ Firebase
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const database = getDatabase(app);
 
-    <script>
-        // Создаем локальный массив (имитация таблицы базы данных)
-        let localDatabase = [
-            { username: 'Преподаватель', password: '123' }
-        ];
+// --- 1. РђРІС‚РѕСЂРёР·Р°С†РёСЏ С‡РµСЂРµР· Google ---
+const provider = new GoogleAuthProvider();
 
-        // 1. Отслеживаем отправку формы
-        document.getElementById('userForm').addEventListener('submit', function (event) {
-            event.preventDefault(); // Отменяем перезагрузку страницы
+async function loginWithGoogle() {
+  try {
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+    console.log("Р’С‹ РІРѕС€Р»Рё РєР°Рє:", user.displayName);
+    return user;
+  } catch (error) {
+    console.error("РћС€РёР±РєР° Р°РІС‚РѕСЂРёР·Р°С†РёРё:", error);
+  }
+}
 
-            // Забираем текст из инпутов
-            const usernameInput = document.getElementById('username').value;
-            const passwordInput = document.getElementById('password').value;
+// --- 2. Р—Р°РїРёСЃСЊ РІ Realtime Database ---
+function writeUserData(userId, name, email) {
+  set(ref(database, 'users/' + userId), {
+    username: name,
+    email: email,
+    lastActive: new Date().toISOString()
+  })
+  .then(() => console.log("Р”Р°РЅРЅС‹Рµ СѓСЃРїРµС€РЅРѕ Р·Р°РїРёСЃР°РЅС‹!"))
+  .catch((error) => console.error("РћС€РёР±РєР° Р·Р°РїРёСЃРё:", error));
+}
 
-            // Добавляем новую запись в массив (как будто сделали insert в базу)
-            localDatabase.push({
-                username: usernameInput,
-                password: passwordInput
-            });
+// --- 3. Р§С‚РµРЅРёРµ РґР°РЅРЅС‹С… РёР· Realtime Database РІ СЂРµР°Р»СЊРЅРѕРј РІСЂРµРјРµРЅРё ---
+function listenToUserData(userId) {
+  const userRef = ref(database, 'users/' + userId);
+  onValue(userRef, (snapshot) => {
+    const data = snapshot.val();
+    console.log("РћР±РЅРѕРІР»РµРЅРЅС‹Рµ РґР°РЅРЅС‹Рµ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РёР· Р‘Р”:", data);
+  });
+}
 
-            console.log('Запись успешно добавлена в локальный массив:', localDatabase);
+// --- РџСЂРёРјРµСЂ СЃРѕР·РґР°РЅРёСЏ РєРЅРѕРїРєРё РІ HTML Рё РїСЂРёРІСЏР·РєРё СЃРѕР±С‹С‚РёР№ ---
+// Р”РѕР±Р°РІСЊС‚Рµ СЌС‚Сѓ РєРЅРѕРїРєСѓ РІ РІР°С€ HTML: <button id="loginBtn">Р’РѕР№С‚Рё С‡РµСЂРµР· Google</button>
 
-            // Вызываем функцию обновления списка на экране
-            loadData();
-
-            // Очищаем поля формы
-            event.target.reset();
-        });
-
-        // 2. Функция SELECT и вывода данных через FOREACH
-        function loadData() {
-            const listContainer = document.getElementById('dataList');
-            listContainer.innerHTML = ''; // Очищаем старые элементы, чтобы они не дублировались
-
-            // Перебираем наш массив через forEach (то, что требовалось в задании)
-            localDatabase.forEach(item => {
-                const li = document.createElement('li');
-                li.textContent = `Юзер: ${item.username}`; // Выводим логин на экран
-                listContainer.appendChild(li);
-            });
-        }
-
-        // Автоматически выводим начальные данные при открытии страницы
-        window.addEventListener('DOMContentLoaded', loadData);
-    </script>
-
-</body>
-</html>s
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const user = await loginWithGoogle();
+  if (user) {
+    // РџРѕСЃР»Рµ СѓСЃРїРµС€РЅРѕРіРѕ РІС…РѕРґР° СЃРѕС…СЂР°РЅСЏРµРј РґР°РЅРЅС‹Рµ Рё РїРѕРґРїРёСЃС‹РІР°РµРјСЃСЏ РЅР° РёС… РёР·РјРµРЅРµРЅРёСЏ
+    writeUserData(user.uid, user.displayName, user.email);
+    listenToUserData(user.uid);
+  }
+});
