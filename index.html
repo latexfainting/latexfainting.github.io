@@ -2,27 +2,138 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Firebase Auth & RTDB Demo</title>
+    <title>Firebase Instant Test</title>
     <style>
-        body { font-family: Arial, sans-serif; margin: 40px; text-align: center; background: #f9f9f9; }
-        button { padding: 12px 24px; font-size: 16px; cursor: pointer; margin: 10px; border-radius: 5px; border: none; background: #0288d1; color: white; }
-        button:disabled { background: #b0bec5; cursor: not-allowed; }
-        .container { margin-top: 20px; padding: 15px; border: 1px solid #ddd; display: inline-block; min-width: 320px; text-align: left; background: white; border-radius: 8px; }
-        pre { background: #eceff1; padding: 10px; border-radius: 4px; overflow-x: auto; }
+        body { font-family: Arial, sans-serif; margin: 30px; text-align: center; background: #fafafa; }
+        button { padding: 12px 20px; font-size: 15px; margin: 5px; cursor: pointer; border-radius: 4px; border: 1px solid #ccc; font-weight: bold; }
+        .btn-google { background: #4285F4; color: white; border: none; }
+        .btn-anon { background: #34A853; color: white; border: none; }
+        .btn-write { background: #FF9800; color: white; border: none; }
+        .btn-danger { background: #EA4335; color: white; border: none; }
+        .container { margin: 15px auto; padding: 15px; border: 1px solid #ddd; max-width: 550px; background: white; text-align: left; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        pre { background: #eceff1; padding: 10px; border-radius: 4px; white-space: pre-wrap; word-wrap: break-word; }
     </style>
 </head>
 <body>
 
-    <h1>Firebase Auth & Realtime Database</h1>
-    <button id="loginBtn">Войти через Google</button>
-    <button id="writeBtn" disabled>Записать тестовые данные</button>
-
-    <div class="container">
-        <h3>Статус авторизации:</h3>
-        <pre id="status">Не авторизован</pre>
+    <h1>Firebase Быстрый Тест</h1>
+    
+    <div>
+        <button id="loginGoogleBtn" class="btn-google">1. Войти через Google (нужен сервер)</button>
+        <button id="loginAnonBtn" class="btn-anon">1. Войти Анонимно (работает без сервера!)</button>
+        <button id="logoutBtn" class="btn-danger" style="display:none;">Выйти из аккаунта</button>
     </div>
 
     <div class="container">
-        <h3>Данные из БД в реальном времени:</h3>
-        <pre id="dbData">Нет данных
+        <h3>Статус пользователя:</h3>
+        <pre id="status">Вы не авторизованы.</pre>
+    </div>
+
+    <div>
+        <button id="writeBtn" class="btn-write" disabled>2. Записать данные в БД</button>
+    </div>
+
+    <div class="container">
+        <h3>Ваша запись в Базе Данных (в реальном времени):</h3>
+        <pre id="dbData">Нет данных (сначала войдите)</pre>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signInAnonymously, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // Ваша конфигурация
+        const firebaseConfig = {
+          apiKey: "AIzaSyAtMe-jv5IhE7P9BkxU6V9SNaeVxjJQ55Y",
+          authDomain: "proect-d17c2.firebaseapp.com",
+          databaseURL: "https://proect-d17c2-default-rtdb.firebaseio.com",
+          projectId: "proect-d17c2",
+          storageBucket: "proect-d17c2.firebasestorage.app",
+          messagingSenderId: "426782849994",
+          appId: "1:426782849994:web:191a45439392fdb7782d33"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const database = getDatabase(app);
+        const provider = new GoogleAuthProvider();
+
+        let currentUser = null;
+
+        const loginGoogleBtn = document.getElementById("loginGoogleBtn");
+        const loginAnonBtn = document.getElementById("loginAnonBtn");
+        const logoutBtn = document.getElementById("logoutBtn");
+        const writeBtn = document.getElementById("writeBtn");
+        const statusDiv = document.getElementById("status");
+        const dbDataDiv = document.getElementById("dbData");
+
+        // 1. Google Auth (требует localhost или хостинг)
+        loginGoogleBtn.addEventListener("click", () => {
+            signInWithPopup(auth, provider).catch(err => {
+                alert("Ошибка Google Auth! Если файл запущен без сервера (file://), используйте кнопку 'Анонимно'.");
+                console.error(err);
+            });
+        });
+
+        // 2. Анонимный вход (всегда работает)
+        loginAnonBtn.addEventListener("click", () => {
+            signInAnonymously(auth).catch(err => {
+                alert("Ошибка! Проверьте, включен ли метод 'Anonymous' в консоли Firebase (раздел Authentication -> Sign-in method).");
+                console.error(err);
+            });
+        });
+
+        // 3. Кнопка выхода
+        logoutBtn.addEventListener("click", () => {
+            signOut(auth).catch(err => console.error(err));
+        });
+
+        // Слушатель изменения состояния входа
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                statusDiv.textContent = `Пользователь вошел!\nID: ${user.uid}\nИмя: ${user.displayName || "Анонимный гость"}\nEmail: ${user.email || "Нет (анонимный профиль)"}`;
+                
+                loginGoogleBtn.style.display = "none";
+                loginAnonBtn.style.display = "none";
+                logoutBtn.style.display = "inline-block";
+                writeBtn.disabled = false;
+
+                listenToData(user.uid);
+            } else {
+                currentUser = null;
+                statusDiv.textContent = "Вы не авторизованы.";
+                loginGoogleBtn.style.display = "inline-block";
+                loginAnonBtn.style.display = "inline-block";
+                logoutBtn.style.display = "none";
+                writeBtn.disabled = true;
+                dbDataDiv.textContent = "Войдите, чтобы увидеть данные.";
+            }
+        });
+
+        // Запись в RTDB
+        writeBtn.addEventListener("click", () => {
+            if (!currentUser) return;
+            const userRef = ref(database, 'users/' + currentUser.uid);
+            set(userRef, {
+                username: currentUser.displayName || "Guest User",
+                email: currentUser.email || "anonymous@noemail.com",
+                isAnonymous: currentUser.isAnonymous,
+                lastChange: new Date().toLocaleTimeString()
+            })
+            .then(() => alert("Успешно записано в БД!"))
+            .catch(err => alert("Ошибка записи: " + err.message));
+        });
+
+        // Чтение данных в реальном времени
+        function listenToData(uid) {
+            const userRef = ref(database, 'users/' + uid);
+            onValue(userRef, (snapshot) => {
+                const data = snapshot.val();
+                dbDataDiv.textContent = data ? JSON.stringify(data, null, 2) : "Записей нет. Нажмите 'Записать данные'!";
+            });
+        }
+    </script>
+</body>
+</html>
